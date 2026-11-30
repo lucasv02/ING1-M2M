@@ -3,45 +3,43 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define NB_MOTS_AFFICHES 8   // nombre de cases mémoire affichées à la fin
-
-// Charge un programme M2M, l'exécute instruction par instruction et affiche l'état de la machine.
-// @Input : argc et argv, argument facultatif contenant le chemin du binaire.
-// @Output : EXIT_SUCCESS si le programme s'arrête sur STP, EXIT_FAILURE sinon.
+// Charge un programme M2M, puis l'exécute instruction par instruction
+// Utilisation : ./client [fichier.bin]   (par défaut : fichiers-binaire/addition.bin)
 int main(int argc, char *argv[])
 {
     PROC processeur;
     initialisation(&processeur);
 
-    const char *chemin = argc > 1 ? argv[1] : "fichiers-binaire/addition.bin";
-    if (!lecture_fichier(&processeur, chemin)) {
+    // Nom du fichier : donné sur la ligne de commande, sinon le fichier par défaut
+    const char *chemin = "fichiers-binaire/memory.bin";
+    if (argc > 1) {
+        chemin = argv[1];
+    }
+
+    if (lecture_fichier(&processeur, chemin) == false) {
         return EXIT_FAILURE;
     }
-    printf("Programme charge : %s\n\n", chemin);
 
     // On exécute les instructions une par une, jusqu'à une erreur ou STP
-    ERRORCODE err = ERR_NONE;
-    bool fin = false;
-
-    while (err == ERR_NONE && !fin) {
+    ERRORCODE err;
+    while (true) {
         err = execution(&processeur);
         affichage_etat(&processeur);
 
-        // Si l'instruction qu'on vient d'exécuter est STP, on s'arrête
-        if (err == ERR_NONE && decode(processeur.RG_IR).opcode == STP) {
-            fin = true;
+        if (err != ERR_NONE) {
+            break;                                      // erreur : on arrête
+        }
+        if (decode(processeur.RG_IR).opcode == STP) {
+            break;                                      // STP : fin du programme
         }
     }
 
-    printf("\n");
     affichage_erreur(err);
 
-    // Affiche le début de la mémoire pour vérifier les écritures (STA, STX)
-    printf("\nMemoire :\n");
-    for (int adresse = 0; adresse < NB_MOTS_AFFICHES; adresse++) {
-        uint16_t mot = processeur.memoire[adresse];
-        printf("memoire[%d] = 0x%04X (%d)\n", adresse, mot, (int16_t) mot);
+    // Affiche les 8 premières cases de la mémoire, pour vérifier les écritures
+    for (int i = 0; i < 8; i++) {
+        printf("memoire[%d] = %d\n", i, (int16_t) processeur.memoire[i]);
     }
 
-    return err == ERR_NONE ? EXIT_SUCCESS : EXIT_FAILURE;
+    return 0;
 }
