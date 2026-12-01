@@ -79,6 +79,34 @@ void affichage_etat(const PROC *p) {
            p->RG_SR_PC, p->RG_IR, p->RG_ACC, p->RG_XR, p->RG_SR_N, p->RG_SR_Z);
 }
 
+// Tableau de constante pour l'affichage des instructions
+const char *NOMS_OPCODE[] = {
+    "LDA", "STA", "ADA", "SBA",
+    "LDX", "STX", "ADX", "SBX",
+    "CPA", "CPX",
+    "BRI", "BZT", "BZF", "BNT", "BNF",
+    "INP", "OUT",
+    "STP"
+};
+
+// Tableau de constante de chaque mode d'adressage : immédiat, direct (&), indirect (*), indexé (#)
+const char *PREFIXES_MODE[] = { "", "&", "*", "#" };
+
+// Fonction permettant d'afficher l'instruction en cours sous forme assembleur (ex. "ADA &9")
+void affichage_symbolique(const PROC *p) {
+    uint16_t rg_ir = p->RG_IR;
+    INSTRUCTION instruct = decode(rg_ir);
+
+    // Code op inexistant : pas de nom dans le tableau (NOMS_OPCODE n'a que 18 cases)
+    if (instruct.opcode > STP) {
+        printf("Instruction : ??? (code op %d)\n", instruct.opcode);
+        return;
+    }
+
+    printf("Instruction : %s %s%d\n",
+           NOMS_OPCODE[instruct.opcode], PREFIXES_MODE[instruct.mode], instruct.operand);
+}
+
 // Gestion codes erreurs
 void affichage_erreur(ERRORCODE err) {
     switch (err) {

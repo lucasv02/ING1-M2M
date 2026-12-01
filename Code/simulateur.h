@@ -59,10 +59,11 @@ ERRORCODE validate(INSTRUCTION inst);
 void initialisation(PROC *p);
 bool lecture_fichier(PROC *p, const char *nom_fichier);
 void affichage_etat(const PROC *p);
+void affichage_symbolique(const PROC *p);
 void affichage_erreur(ERRORCODE err);
 ERRORCODE resolution_ecriture(const PROC *p, INSTRUCTION inst, int *adresse);
 ERRORCODE resolution_lecture(const PROC *p, INSTRUCTION inst, int *valeur);
-void maj_NZ(PROC *p, int resultat);
+void update_NZ(PROC *p, int resultat);
 ERRORCODE execution(PROC *p);
 
 #endif

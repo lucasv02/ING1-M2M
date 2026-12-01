@@ -24,6 +24,7 @@ int main(int argc, char *argv[])
     ERRORCODE err;
     while (true) {
         err = execution(&processeur);
+        affichage_symbolique(&processeur);
         affichage_etat(&processeur);
 
         if (err != ERR_NONE) {
