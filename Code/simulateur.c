@@ -1,84 +1,12 @@
-#include "simulateur.h"
+# include <stdio.h>
 
-#include <stdio.h>
+# include "simulateur.h"
 
+// @Constante
+// Tableau de constante de chaque mode d'adressage : immédiat, direct (&), indirect (*), indexé (#)
+const char *PREFIXES_MODE[] = { "", "&", "*", "#" };
 
-// Étape 5.1 - (25/11/2026)
-
-// Fonction pour décoder une instruction
-INSTRUCTION decode(uint16_t word)
-{
-    INSTRUCTION inst;
-
-    inst.opcode  = word & 0x1F;          // bits 0 à 4
-    inst.mode    = (word >> 5) & 0x3;    // bits 5 et 6
-    inst.operand = (word >> 7) & 0x1FF;  // bits 7 à 15
-
-    // opérande est signée sur 9 bits : au-dessus de 255 c'est négatif
-    if (inst.operand > 255) {
-        inst.operand = inst.operand - 512;
-    }
-
-    return inst;
-}
-
-// Vérifier que instruction correct
-ERRORCODE validate(INSTRUCTION inst) {
-    // Que 18 instructions (0 --> 17)
-    if (inst.opcode > STP) {
-        return ERR_CODE_OP;
-    }
-
-    // STA et STX écrivent en mémoire : pas de mode immédiat
-    if ((inst.opcode == STA || inst.opcode == STX) && inst.mode == MODE_IMMEDIATE) {
-        return ERR_ADDR_MODE;
-    }
-
-    // INP OUT et STP uniquement le mode immédiat
-    if ((inst.opcode == INP || inst.opcode == OUT || inst.opcode == STP) && inst.mode != MODE_IMMEDIATE) {
-        return ERR_ADDR_MODE;
-    }
-
-    return ERR_NONE;
-}
-
-
-// Étape 5.2 - (29/11/2026 - 30/11/2026)
-
-// Fonction permettant d'initialiser notre processeur
-void initialisation(PROC *p) {
-    for (int i = 0; i < TAILLE_MEMOIRE; i++) {
-        p->memoire[i] = 0;
-    }
-    p->RG_IR = 0;
-    p->RG_ACC = 0;
-    p->RG_XR = 0;
-    p->RG_SR_N = false;
-    p->RG_SR_Z = false;
-    p->RG_SR_PC = 0;
-}
-
-// Lecture fichier binaire et ajout dans mémoire 512 mots max
-// Renvoie false si le fichier ne s'ouvre pas
-bool lecture_fichier(PROC *p, const char *nom_fichier) {
-    FILE *fichier = fopen(nom_fichier, "rb");
-    if (fichier == NULL) {
-        perror("Erreur lors de l'ouverture du fichier");
-        return false;
-    }
-
-    fread(p->memoire, sizeof(uint16_t), TAILLE_MEMOIRE, fichier);
-
-    fclose(fichier);
-    return true;
-}
-
-// Fonction permettant affichage registres
-void affichage_etat(const PROC *p) {
-    printf("PC = %d   IR = 0x%04X   ACC = %d   XR = %d   N = %d   Z = %d\n",
-           p->RG_SR_PC, p->RG_IR, p->RG_ACC, p->RG_XR, p->RG_SR_N, p->RG_SR_Z);
-}
-
+// @Constante
 // Tableau de constante pour l'affichage des instructions
 const char *NOMS_OPCODE[] = {
     "LDA", "STA", "ADA", "SBA",
@@ -89,226 +17,403 @@ const char *NOMS_OPCODE[] = {
     "STP"
 };
 
-// Tableau de constante de chaque mode d'adressage : immédiat, direct (&), indirect (*), indexé (#)
-const char *PREFIXES_MODE[] = { "", "&", "*", "#" };
+// @Fonction
+// Cette fonction permet de décoder un mot et renvoie un variable du type INSTRUCTION
+INSTRUCTION decoder(uint16_t mot){
 
-// Fonction permettant d'afficher l'instruction en cours sous forme assembleur (ex. "ADA &9")
-void affichage_symbolique(const PROC *p) {
-    uint16_t rg_ir = p->RG_IR;
-    INSTRUCTION instruct = decode(rg_ir);
+    INSTRUCTION instruction;
 
-    // Code op inexistant : pas de nom dans le tableau (NOMS_OPCODE n'a que 18 cases)
-    if (instruct.opcode > STP) {
-        printf("Instruction : ??? (code op %d)\n", instruct.opcode);
+    // Découpage du mot en fonction de la documentation
+    instruction.opcode = mot & 0x1F; // Bits (0-4)
+    instruction.mode = (mot >> 5) & 0x3; // Bits (5-6)
+    instruction.operand = (mot >> 7) & 0x1FF; // Bits (7-15)
+
+    // Gestion de l'opérand pouvant être négatif
+    if (instruction.operand > 255){
+        instruction.operand = instruction.operand - 512;
+    }
+
+    // Renvoie de notre élément instruction
+    return instruction;
+
+}
+
+// @Fonction
+// Cette fonction permet de valider que l'instruction soit valide
+ERRORCODE validation(INSTRUCTION instruction){
+
+    // Gestion du cas ou l'OPCODE est supérieur à 18
+    if (instruction.opcode > STP){
+        return ERR_CODE_OP;
+    }
+
+    // STA et STX s'écrivent en mémoire (cf page 5) : Pas de mode immédiat
+    if ((instruction.opcode == STA || instruction.opcode == STX) && instruction.mode == MODE_IMMEDIATE) {
+        return ERR_ADDR_MODE;
+    }
+
+    // INP OUT et STP uniquement en mode immédiat (cf page 5)
+    if ((instruction.opcode == INP || instruction.opcode == STP || instruction.opcode == OUT ) && instruction.mode != MODE_IMMEDIATE){
+        return ERR_ADDR_MODE;
+    }
+
+    return ERR_NONE;
+}
+
+// @Fonction
+// Cette fonction permet d'intialiser le processeur
+void initialisation(PROC *processeur){
+
+    // Intialisation des registres et de la mémoire
+    for (int i = 0; i < TAILLE_MEMOIRE; i++) {
+        processeur->memoire[i] = 0;
+    }
+    processeur->RG_IR = 0;
+    processeur->RG_ACC = 0;
+    processeur->RG_XR = 0;
+    processeur->RG_SR_N = false;
+    processeur->RG_SR_Z = false;
+    processeur->RG_SR_PC = 0;
+
+}
+
+// @Fonction
+// Cette fonction permet d'afficher l'état des registres à un instant t
+void affichage_etat(PROC *processeur){
+
+    printf(
+        "PC = %d   IR = 0x%04X   ACC = %d   XR = %d   N = %d   Z = %d\n",
+        processeur->RG_SR_PC, 
+        processeur->RG_IR, 
+        processeur->RG_ACC, 
+        processeur->RG_XR, 
+        processeur->RG_SR_N, 
+        processeur->RG_SR_Z);
+}
+
+// @Fonction
+// Cette fonction permet l'affichage de l'instruction en cours
+void affichage_instruction(PROC *processeur){
+
+    // Récupération de l'instruction
+    uint16_t RG_IR = processeur->RG_IR;
+    INSTRUCTION instruction = decoder(RG_IR);
+
+    // Gestion du cas ou le OPCODE n'existe pas
+    if (instruction.opcode > STP){
+        printf("L'instruction est invalide (OPCODE %d invalide)\n", instruction.opcode);
         return;
     }
 
     printf("Instruction : %s %s%d\n",
-           NOMS_OPCODE[instruct.opcode], PREFIXES_MODE[instruct.mode], instruct.operand);
+        NOMS_OPCODE[instruction.opcode], 
+        PREFIXES_MODE[instruction.mode], 
+        instruction.operand);
 }
 
-// Gestion codes erreurs
-void affichage_erreur(ERRORCODE err) {
-    switch (err) {
-        case ERR_NONE:      printf("Pas d'erreur\n"); break;
-        case ERR_CODE_OP:   printf("Erreur CODE-OP : code operation inconnu\n"); break;
-        case ERR_ADDR_MODE: printf("Erreur ADDR-MODE : mode d'adressage interdit\n"); break;
-        case ERR_ADDRESS:   printf("Erreur ADDRESS : adresse hors memoire\n"); break;
-        case ERR_OVERFLOW:  printf("Erreur OVERFLOW : debordement\n"); break;
+// @Fonction
+// Affichage d'un code erreur
+void affichage_erreur(ERRORCODE erreur) {
+
+    switch (erreur) {
+        case ERR_NONE:      
+            printf("Pas d'erreur\n"); 
+            break;
+        case ERR_CODE_OP:   
+            printf("Erreur CODE-OP : code operation inconnu\n");
+            break;
+        case ERR_ADDR_MODE: 
+            printf("Erreur ADDR-MODE : mode d'adressage interdit\n"); 
+            break;
+        case ERR_ADDRESS:   
+            printf("Erreur ADDRESS : adresse hors memoire\n"); 
+            break;
+        case ERR_OVERFLOW:  
+            printf("Erreur OVERFLOW : debordement\n"); 
+            break;
     }
+
 }
 
-// Calcule adresse visée par opérande 
-ERRORCODE resolution_ecriture(const PROC *p, INSTRUCTION inst, int *adresse)
-{
-    // Ici opérande est une adresse (0 à 511) jamais négative :
-    int champ = inst.operand;
-    if (champ < 0) {
-        champ = champ + 512;
+// @Fonction
+// Cette fonction permet de calculer l'adresse visé par l'opérande
+ERRORCODE resolution_adressage(PROC *processeur, INSTRUCTION instruction, int *adresse){
+
+    int operand = instruction.operand;
+
+    // Par défault l'opérand est sur (-256 à +255) or ici nous avons besoin d'être sur du positif
+    if (operand < 0){
+        operand = operand + 512;
     }
 
-    if (inst.mode == MODE_DIRECT) {           // &5 adresse 5
-        *adresse = champ;
-    } else if (inst.mode == MODE_INDIRECT) {  // *5 adresse est dans memoire[5]
-        *adresse = p->memoire[champ];
-    } else {                                  // #5 adresse 5 + XR
-        *adresse = champ + p->RG_XR;
+    // Gestion du cas ou le mode est direct et indirect
+    if (instruction.mode ==  MODE_DIRECT){
+        *adresse = operand;
+    }  else if (instruction.mode == MODE_INDIRECT) {
+        *adresse = processeur -> memoire[operand];
+    } else {
+        *adresse = operand + processeur ->RG_XR;
     }
 
-    if (*adresse < 0 || *adresse >= TAILLE_MEMOIRE) {
+    // Gestion du cas ou l'adresse est incorrect
+    if (*adresse < 0 || *adresse >= TAILLE_MEMOIRE){
         return ERR_ADDRESS;
     }
+
     return ERR_NONE;
 }
 
-// Calcule valeur opérande selon le mode d'adressage
-ERRORCODE resolution_lecture(const PROC *p, INSTRUCTION inst, int *valeur) {
-    // Mode immédiat : valeur est l'opérande 
-    if (inst.mode == MODE_IMMEDIATE) {
-        *valeur = inst.operand;
+// @Fonction
+// Cette fonction permet de calculer la valeur de l'opérande selon le mode d'adressage
+ERRORCODE resolution_valeur(PROC *processeur, INSTRUCTION instruction, int *valeur){
+    
+    // Gestion du mode immédiat
+    if (instruction.mode == MODE_IMMEDIATE){
+        *valeur = instruction.operand;
         return ERR_NONE;
     }
 
-    // autres modes on calcule l'adresse puis on lit la mémoire
+    // Gestion des autres cas
     int adresse;
-    ERRORCODE err = resolution_ecriture(p, inst, &adresse);
-    if (err != ERR_NONE) {
-        return err;
+    ERRORCODE erreur = resolution_adressage(processeur, instruction, &adresse);
+    // Gestion du cas d'erreur dans la résolution de l'adresse
+    if (erreur != ERR_NONE){
+        return erreur;
     }
-    *valeur = (int16_t) p->memoire[adresse];   // lu comme nombre signé
+
+    *valeur = (int16_t) processeur->memoire[adresse];
     return ERR_NONE;
 }
 
-// N = résultat négatif Z = résultat nul
-void update_NZ(PROC *p, int resultat) {
-    p->RG_SR_N = (resultat < 0);
-    p->RG_SR_Z = (resultat == 0);
-}
+// @Fonction
+// Cette fonction permet de recalculer N et Z en fonction du résultat
+void calcul_NZ(PROC *processeur, int resultat) {
 
-// Exécute instruction qui est à l'adresse PC
-ERRORCODE execution(PROC *p) {
-    int valeur = 0;     // valeur de l'opérande 
-    int adresse = 0;    // adresse où écrire 
-    int resultat;       // résultat d'un calcul avant de check qu'il tient sur 16 bits
-    ERRORCODE err;
-
-    // 1--> Charger l'instruction dans IR
-    if (p->RG_SR_PC >= TAILLE_MEMOIRE) {
-        return ERR_ADDRESS;
-    }
-    p->RG_IR = p->memoire[p->RG_SR_PC];
-
-    // 2--> Décoder et valider
-    INSTRUCTION inst = decode(p->RG_IR);
-    err = validate(inst);
-    if (err != ERR_NONE) {
-        return err;
-    }
-
-    // 3--> Passer à la next instruction
-    p->RG_SR_PC = p->RG_SR_PC + 1;
-
-    // 4--> Trouver l'adresse (STA, STX) ou la valeur (les autres)
-    if (inst.opcode == STA || inst.opcode == STX) {
-        err = resolution_ecriture(p, inst, &adresse);
+    // Cas 1 N = 1 si R < 0
+    if (resultat < 0){
+        processeur->RG_SR_N = true;
     } else {
-        err = resolution_lecture(p, inst, &valeur);
-    }
-    if (err != ERR_NONE) {
-        return err;
+        processeur->RG_SR_N = false;
     }
 
-    // 5--> Faire l'opération
-    switch (inst.opcode) {
-        case LDA:   // ACC = valeur
-            p->RG_ACC = valeur;
-            update_NZ(p, p->RG_ACC);
-            break;
+    // Cas 2 Z = 1 si R = 0
+    if (resultat == 0){
+        processeur -> RG_SR_Z = true;
+    } else {
+        processeur -> RG_SR_Z = false;
+    }
 
-        case STA:   // memoire[adresse] = ACC
-            p->memoire[adresse] = p->RG_ACC;
-            break;
+}
 
-        case ADA:   // ACC = ACC + valeur
-            resultat = p->RG_ACC + valeur;
-            if (resultat > 32767 || resultat < -32768) {
+// @Fonction
+// Cette fonction permet d'executer le code
+ERRORCODE execution(PROC *processeur){
+
+    int operante = 0;   // valeur de l'opérande
+    int adresse = 0;    // adresse ou l'on va écrire
+    int resultat;       // résultat d'un calcul
+
+    ERRORCODE erreur;
+
+    // Étape 1 : Charger l'instruction dans IR
+    if (processeur->RG_SR_PC >= TAILLE_MEMOIRE){
+        // Gestion des cas erreur mémoire
+        return ERR_ADDRESS;
+    } processeur -> RG_IR = processeur -> memoire[processeur -> RG_SR_PC];
+
+    // Étape 2 : Décoder l'instruction et valider
+    INSTRUCTION instruction = decoder(processeur->RG_IR);
+    erreur = validation(instruction);
+    if (erreur != ERR_NONE) {
+        return erreur;
+    }
+
+    // Étape 3 : Passer à la prochaine instruction
+    processeur->RG_SR_PC = processeur -> RG_SR_PC + 1;
+
+    // Étape 4 : Trouver l'adresse ou la valeur de l'opérande
+    if (instruction.opcode == STA || instruction.opcode == STX){
+        erreur = resolution_adressage(processeur, instruction, &adresse);
+    } else {
+        erreur = resolution_valeur(processeur, instruction, &operante);
+    }
+    
+    if (erreur != ERR_NONE){
+        return erreur;
+    }
+
+    // Étape 5 : Faire l'opération
+    switch (instruction.opcode) {
+        
+        // LDA : ACC = valeur de l'opérande
+        case LDA : processeur -> RG_ACC = operante; calcul_NZ(processeur, processeur -> RG_ACC); break;
+        
+        // STA : memoire[adresse] = ACC
+        case STA : processeur -> memoire[adresse] = processeur -> RG_ACC; break;
+        
+        // ADA : ACC = ACC + valeur de l'opérande
+        case ADA :
+            resultat = processeur -> RG_ACC + operante;
+            if (resultat > 32767 || resultat < -32768){
                 return ERR_OVERFLOW;
             }
-            p->RG_ACC = resultat;
-            update_NZ(p, p->RG_ACC);
+            processeur -> RG_ACC = resultat;
+            calcul_NZ(processeur, processeur -> RG_ACC);
             break;
 
-        case SBA:   // ACC = ACC - valeur
-            resultat = p->RG_ACC - valeur;
-            if (resultat > 32767 || resultat < -32768) {
+        // SBA : ACC = ACC - valeur de l'opérande
+        case SBA :
+            resultat = processeur -> RG_ACC - operante;
+            if (resultat > 32767 || resultat < -32768){
                 return ERR_OVERFLOW;
             }
-            p->RG_ACC = resultat;
-            update_NZ(p, p->RG_ACC);
+            processeur -> RG_ACC = resultat;
+            calcul_NZ(processeur, processeur -> RG_ACC);
             break;
 
-        case LDX:   // XR = valeur
-            p->RG_XR = valeur;
-            update_NZ(p, p->RG_XR);
+        // LDX : XR = valeur de l'opérande
+        case LDX :
+            processeur -> RG_XR = operante;
+            calcul_NZ(processeur, processeur -> RG_XR);
             break;
 
-        case STX:   // memoire[adresse] = XR
-            p->memoire[adresse] = p->RG_XR;
+        // STX : memoire[adresse] = XR
+        case STX :
+            processeur -> memoire[adresse] = processeur -> RG_XR;
             break;
 
-        case ADX:   // XR = XR + valeur
-            resultat = p->RG_XR + valeur;
-            if (resultat > 32767 || resultat < -32768) {
+        // ADX : XR = XR + valeur de l'opérande
+        case ADX :
+            resultat = processeur -> RG_XR + operante;
+            if (resultat > 32767 || resultat < -32768){
                 return ERR_OVERFLOW;
             }
-            p->RG_XR = resultat;
-            update_NZ(p, p->RG_XR);
+            processeur -> RG_XR = resultat;
+            calcul_NZ(processeur, processeur -> RG_XR);
             break;
 
-        case SBX:   // XR = XR - valeur
-            resultat = p->RG_XR - valeur;
-            if (resultat > 32767 || resultat < -32768) {
+        // SBX : XR = XR - valeur de l'opérande
+        case SBX :
+            resultat = processeur -> RG_XR - operante;
+            if (resultat > 32767 || resultat < -32768){
                 return ERR_OVERFLOW;
             }
-            p->RG_XR = resultat;
-            update_NZ(p, p->RG_XR);
+            processeur -> RG_XR = resultat;
+            calcul_NZ(processeur, processeur -> RG_XR);
             break;
 
-        case CPA:   // compare ACC et valeur ACC change pas
-            update_NZ(p, p->RG_ACC - valeur);
+        // CPA : compare ACC et l'opérande (N et Z seulement, ACC ne change pas)
+        case CPA :
+            calcul_NZ(processeur, processeur -> RG_ACC - operante);
             break;
 
-        case CPX:   // compare XR et valeur XR change pas
-            update_NZ(p, p->RG_XR - valeur);
+        // CPX : compare XR et l'opérande (N et Z seulement, XR ne change pas)
+        case CPX :
+            calcul_NZ(processeur, processeur -> RG_XR - operante);
             break;
 
-        case BRI:   // saute toujours
-            p->RG_SR_PC = valeur;
+        // BRI : branchement inconditionnel
+        case BRI :
+            processeur -> RG_SR_PC = operante;
             break;
 
-        case BZT:   // saute si Z = 1
-            if (p->RG_SR_Z == true) {
-                p->RG_SR_PC = valeur;
+        // BZT : branchement si Z = 1
+        case BZT :
+            if (processeur -> RG_SR_Z == true){
+                processeur -> RG_SR_PC = operante;
             }
             break;
 
-        case BZF:   // saute si Z = 0
-            if (p->RG_SR_Z == false) {
-                p->RG_SR_PC = valeur;
+        // BZF : branchement si Z = 0
+        case BZF :
+            if (processeur -> RG_SR_Z == false){
+                processeur -> RG_SR_PC = operante;
             }
             break;
 
-        case BNT:   // saute si N = 1
-            if (p->RG_SR_N == true) {
-                p->RG_SR_PC = valeur;
+        // BNT : branchement si N = 1
+        case BNT :
+            if (processeur -> RG_SR_N == true){
+                processeur -> RG_SR_PC = operante;
             }
             break;
 
-        case BNF:   // saute si N = 0
-            if (p->RG_SR_N == false) {
-                p->RG_SR_PC = valeur;
+        // BNF : branchement si N = 0
+        case BNF :
+            if (processeur -> RG_SR_N == false){
+                processeur -> RG_SR_PC = operante;
             }
             break;
 
-        case INP:   // ACC = nombre tapé au clavier
+        // INP : ACC = nombre saisi au clavier (l'opérande est le port, seul le port 0 existe)
+        case INP :
             printf("Entrer un nombre : ");
-            scanf("%d", &valeur);
-            if (valeur > 32767 || valeur < -32768) {
+            if (scanf("%d", &resultat) != 1){
+                return ERR_OVERFLOW;    // saisie illisible : pas de valeur représentable
+            }
+            if (resultat > 32767 || resultat < -32768){
                 return ERR_OVERFLOW;
             }
-            p->RG_ACC = valeur;
-            update_NZ(p, p->RG_ACC);
+            processeur -> RG_ACC = resultat;
+            calcul_NZ(processeur, processeur -> RG_ACC);
             break;
 
-        case OUT:   // affichage ACC
-            printf("Sortie : %d\n", p->RG_ACC);
+        // OUT : affiche ACC à l'écran (port 0)
+        case OUT :
+            printf("Sortie : %d\n", processeur -> RG_ACC);
             break;
 
-        case STP:   // ACC = code de fin - arrêt est fait dans le main
-            p->RG_ACC = valeur;
-            update_NZ(p, p->RG_ACC);
+        // STP : ACC = code de statut (l'opérande), l'arrêt est géré par le client
+        case STP :
+            processeur -> RG_ACC = operante;
+            calcul_NZ(processeur, processeur -> RG_ACC);
             break;
+
     }
 
     return ERR_NONE;
+
 }
+
+// @Fonction
+// Cette fonction permet de charger un fichier binaire dans la mémoire (512 mots de 16 bits max)
+// Chaque mot est stocké sur 2 octets, l'octet de poids faible en premier
+// Renvoie false si le fichier est inutilisable
+bool lecture_fichier(PROC *processeur, const char *nom_fichier){
+
+    FILE *fichier = fopen(nom_fichier, "rb");
+    if (fichier == NULL){
+        perror("Erreur lors de l'ouverture du fichier");
+        return false;
+    }
+
+    int nb_mots = 0;
+    while (nb_mots < TAILLE_MEMOIRE){
+
+        int poids_faible = fgetc(fichier);
+        if (poids_faible == EOF){
+            break;      // fin normale du fichier
+        }
+
+        int poids_fort = fgetc(fichier);
+        if (poids_fort == EOF){
+            printf("Erreur : le fichier %s a un nombre impair d'octets\n", nom_fichier);
+            fclose(fichier);
+            return false;
+        }
+
+        processeur -> memoire[nb_mots] = (uint16_t) (poids_faible | (poids_fort << 8));
+        nb_mots = nb_mots + 1;
+    }
+
+    // Mémoire pleine mais il reste des octets : le programme ne tient pas
+    if (nb_mots == TAILLE_MEMOIRE && fgetc(fichier) != EOF){
+        printf("Erreur : le programme dépasse %d mots\n", TAILLE_MEMOIRE);
+        fclose(fichier);
+        return false;
+    }
+
+    fclose(fichier);
+    return true;
+}
+
