@@ -1,0 +1,6 @@
+* Test branches: skip negative path
+main LDA 5
+     CPA 3     compare ACC (5) with 3 -> N=0, Z=0
+     BNT ok    branch if N=0 (ACC >= 0), should take
+     LDA -1    should NOT execute
+ok   STP 0
