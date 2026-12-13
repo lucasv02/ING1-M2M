@@ -1,13 +1,20 @@
+/**
+ * @file simulateur.c
+ * @brief Simulateur M2M : décodage, validation et exécution des instructions
+ */
+
 # include <stdio.h>
 
 # include "simulateur.h"
 
-// @Constante
-// Tableau de constante de chaque mode d'adressage : immédiat, direct (&), indirect (*), indexé (#)
+/**
+ * @brief Préfixes de chaque mode d'adressage : immédiat, direct (&), indirect (*), indexé (#)
+ */
 const char *PREFIXES_MODE[] = { "", "&", "*", "#" };
 
-// @Constante
-// Tableau de constante pour l'affichage des instructions
+/**
+ * @brief Noms des instructions (la position dans le tableau = l'opcode), pour l'affichage
+ */
 const char *NOMS_OPCODE[] = {
     "LDA", "STA", "ADA", "SBA",
     "LDX", "STX", "ADX", "SBX",
@@ -17,8 +24,12 @@ const char *NOMS_OPCODE[] = {
     "STP"
 };
 
-// @Fonction
-// Cette fonction permet de décoder un mot et renvoie un variable du type INSTRUCTION
+/**
+ * @brief Cette fonction permet de décoder un mot et renvoie un variable du type INSTRUCTION
+ *
+ * @param mot Mot de 16 bits lu en mémoire
+ * @return L'instruction décodée
+ */
 INSTRUCTION decoder(uint16_t mot){
 
     INSTRUCTION instruction;
@@ -38,8 +49,12 @@ INSTRUCTION decoder(uint16_t mot){
 
 }
 
-// @Fonction
-// Cette fonction permet de valider que l'instruction soit valide
+/**
+ * @brief Cette fonction permet de valider que l'instruction soit valide
+ *
+ * @param instruction L'instruction
+ * @return ERR_NONE ou le code de l'erreur
+ */
 ERRORCODE validation(INSTRUCTION instruction){
 
     // Gestion du cas ou l'OPCODE est supérieur à 18
@@ -60,8 +75,11 @@ ERRORCODE validation(INSTRUCTION instruction){
     return ERR_NONE;
 }
 
-// @Fonction
-// Cette fonction permet d'intialiser le processeur
+/**
+ * @brief Cette fonction permet d'intialiser le processeur
+ *
+ * @param processeur Le processeur
+ */
 void initialisation(PROC *processeur){
 
     // Intialisation des registres et de la mémoire
@@ -77,22 +95,28 @@ void initialisation(PROC *processeur){
 
 }
 
-// @Fonction
-// Cette fonction permet d'afficher l'état des registres à un instant t
+/**
+ * @brief Cette fonction permet d'afficher l'état des registres à un instant t
+ *
+ * @param processeur Le processeur
+ */
 void affichage_etat(PROC *processeur){
 
     printf(
         "PC = %d   IR = 0x%04X   ACC = %d   XR = %d   N = %d   Z = %d\n",
-        processeur->RG_SR_PC, 
-        processeur->RG_IR, 
-        processeur->RG_ACC, 
-        processeur->RG_XR, 
-        processeur->RG_SR_N, 
+        processeur->RG_SR_PC,
+        processeur->RG_IR,
+        processeur->RG_ACC,
+        processeur->RG_XR,
+        processeur->RG_SR_N,
         processeur->RG_SR_Z);
 }
 
-// @Fonction
-// Cette fonction permet l'affichage de l'instruction en cours
+/**
+ * @brief Cette fonction permet l'affichage de l'instruction en cours
+ *
+ * @param processeur Le processeur
+ */
 void affichage_instruction(PROC *processeur){
 
     // Récupération de l'instruction
@@ -106,37 +130,46 @@ void affichage_instruction(PROC *processeur){
     }
 
     printf("Instruction : %s %s%d\n",
-        NOMS_OPCODE[instruction.opcode], 
-        PREFIXES_MODE[instruction.mode], 
+        NOMS_OPCODE[instruction.opcode],
+        PREFIXES_MODE[instruction.mode],
         instruction.operand);
 }
 
-// @Fonction
-// Affichage d'un code erreur
+/**
+ * @brief Affichage d'un code erreur
+ *
+ * @param erreur Code erreur
+ */
 void affichage_erreur(ERRORCODE erreur) {
 
     switch (erreur) {
-        case ERR_NONE:      
-            printf("Pas d'erreur\n"); 
+        case ERR_NONE:
+            printf("Pas d'erreur\n");
             break;
-        case ERR_CODE_OP:   
+        case ERR_CODE_OP:
             printf("Erreur CODE-OP : code operation inconnu\n");
             break;
-        case ERR_ADDR_MODE: 
-            printf("Erreur ADDR-MODE : mode d'adressage interdit\n"); 
+        case ERR_ADDR_MODE:
+            printf("Erreur ADDR-MODE : mode d'adressage interdit\n");
             break;
-        case ERR_ADDRESS:   
-            printf("Erreur ADDRESS : adresse hors memoire\n"); 
+        case ERR_ADDRESS:
+            printf("Erreur ADDRESS : adresse hors memoire\n");
             break;
-        case ERR_OVERFLOW:  
-            printf("Erreur OVERFLOW : debordement\n"); 
+        case ERR_OVERFLOW:
+            printf("Erreur OVERFLOW : debordement\n");
             break;
     }
 
 }
 
-// @Fonction
-// Cette fonction permet de calculer l'adresse visé par l'opérande
+/**
+ * @brief Cette fonction permet de calculer l'adresse visé par l'opérande
+ *
+ * @param processeur  Le processeur
+ * @param instruction L'instruction
+ * @param adresse     Reçoit l'adresse visée
+ * @return ERR_NONE ou le code de l'erreur
+ */
 ERRORCODE resolution_adressage(PROC *processeur, INSTRUCTION instruction, int *adresse){
 
     int operand = instruction.operand;
@@ -163,10 +196,16 @@ ERRORCODE resolution_adressage(PROC *processeur, INSTRUCTION instruction, int *a
     return ERR_NONE;
 }
 
-// @Fonction
-// Cette fonction permet de calculer la valeur de l'opérande selon le mode d'adressage
+/**
+ * @brief Cette fonction permet de calculer la valeur de l'opérande selon le mode d'adressage
+ *
+ * @param processeur  Le processeur
+ * @param instruction L'instruction
+ * @param valeur      Reçoit la valeur de l'opérande
+ * @return ERR_NONE ou le code de l'erreur
+ */
 ERRORCODE resolution_valeur(PROC *processeur, INSTRUCTION instruction, int *valeur){
-    
+
     // Gestion du mode immédiat
     if (instruction.mode == MODE_IMMEDIATE){
         *valeur = instruction.operand;
@@ -185,8 +224,12 @@ ERRORCODE resolution_valeur(PROC *processeur, INSTRUCTION instruction, int *vale
     return ERR_NONE;
 }
 
-// @Fonction
-// Cette fonction permet de recalculer N et Z en fonction du résultat
+/**
+ * @brief Cette fonction permet de recalculer N et Z en fonction du résultat
+ *
+ * @param processeur Le processeur
+ * @param resultat   Résultat de la dernière opération
+ */
 void calcul_NZ(PROC *processeur, int resultat) {
 
     // Cas 1 N = 1 si R < 0
@@ -205,8 +248,12 @@ void calcul_NZ(PROC *processeur, int resultat) {
 
 }
 
-// @Fonction
-// Cette fonction permet d'executer le code
+/**
+ * @brief Cette fonction permet d'executer le code
+ *
+ * @param processeur Le processeur
+ * @return ERR_NONE ou le code de l'erreur
+ */
 ERRORCODE execution(PROC *processeur){
 
     int operante = 0;   // valeur de l'opérande
@@ -237,20 +284,20 @@ ERRORCODE execution(PROC *processeur){
     } else {
         erreur = resolution_valeur(processeur, instruction, &operante);
     }
-    
+
     if (erreur != ERR_NONE){
         return erreur;
     }
 
     // Étape 5 : Faire l'opération
     switch (instruction.opcode) {
-        
+
         // LDA : ACC = valeur de l'opérande
         case LDA : processeur -> RG_ACC = operante; calcul_NZ(processeur, processeur -> RG_ACC); break;
-        
+
         // STA : memoire[adresse] = ACC
         case STA : processeur -> memoire[adresse] = processeur -> RG_ACC; break;
-        
+
         // ADA : ACC = ACC + valeur de l'opérande
         case ADA :
             resultat = processeur -> RG_ACC + operante;
@@ -375,10 +422,16 @@ ERRORCODE execution(PROC *processeur){
 
 }
 
-// @Fonction
-// Cette fonction permet de charger un fichier binaire dans la mémoire (512 mots de 16 bits max)
-// Chaque mot est stocké sur 2 octets, l'octet de poids faible en premier
-// Renvoie false si le fichier est inutilisable
+/**
+ * @brief Cette fonction permet de charger un fichier binaire dans la mémoire (512 mots de 16 bits max)
+ *
+ * Chaque mot est stocké sur 2 octets, l'octet de poids faible en premier
+ * Renvoie false si le fichier est inutilisable
+ *
+ * @param processeur  Le processeur
+ * @param nom_fichier Chemin du fichier
+ * @return false si le fichier est inutilisable
+ */
 bool lecture_fichier(PROC *processeur, const char *nom_fichier){
 
     FILE *fichier = fopen(nom_fichier, "rb");
@@ -417,3 +470,39 @@ bool lecture_fichier(PROC *processeur, const char *nom_fichier){
     return true;
 }
 
+/**
+ * @brief Exécute le programme chargé instruction par instruction, jusqu'à une erreur ou STP
+ *
+ * @param processeur Le processeur
+ * @param affichage  true pour afficher chaque instruction et l'état du processeur
+ * @return ERR_NONE ou le code de l'erreur
+ */
+ERRORCODE executer_programme(PROC *processeur, bool affichage){
+
+    ERRORCODE erreur;
+    int etape = 1;
+
+    while (true) {
+        erreur = execution(processeur);
+
+        if (affichage) {
+            printf("\nÉtape %d\n", etape);
+            affichage_instruction(processeur);
+            affichage_etat(processeur);
+        }
+        etape++;
+
+        // Erreur : on arrête
+        if (erreur != ERR_NONE) {
+            break;
+        }
+
+        // STP : fin du programme
+        if (decoder(processeur -> RG_IR).opcode == STP) {
+            break;
+        }
+    }
+
+    return erreur;
+
+}
