@@ -272,4 +272,4 @@ Enfin, nous avons choisi de n'écrire que les mots réellement utilisés par le 
 
 ## Auteurs
 
-Lucas Vieira & Charles Vinardi (étudiants en FIP1A)
+Lucas Vieira & [Charles Vinardi](https://github.com/Chaloutte2) (étudiants en FIP1A)
