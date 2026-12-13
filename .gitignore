@@ -2,3 +2,6 @@
 .vscode/
 Code/instruction
 *.dSYM/
+Code/client
+Code/assembleur
+docs/
