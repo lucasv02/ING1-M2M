@@ -1,8 +1,8 @@
 <br/>
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" width="27%" srcset="https://www.imt-atlantique.fr/sites/default/files/ecole/logos/imtatlantique/imtatlantique-rvb.svg">
-    <img alt="Logo de l'IMT Atlantique'" width="27%" src="https://www.imt-atlantique.fr/sites/default/files/ecole/logos/imtatlantique/imtatlantique-rvb-reserve.svg">
+    <source media="(prefers-color-scheme: dark)" width="27%" srcset="https://www.imt-atlantique.fr/sites/default/files/ecole/logos/imtatlantique/imtatlantique-rvb-reserve.svg">
+    <img alt="Logo de l'IMT Atlantique'" width="27%" src="https://www.imt-atlantique.fr/sites/default/files/ecole/logos/imtatlantique/imtatlantique-rvb.svg">
   </picture>
 </p>
 <br/>
