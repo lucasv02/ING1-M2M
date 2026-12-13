@@ -1,0 +1,18 @@
+# Configuration Doxygen du projet SAE M2M
+PROJECT_NAME           = "ING1 - Simulateur M2M"
+OUTPUT_LANGUAGE        = French
+OUTPUT_DIRECTORY       = docs
+INPUT                  = accueil.md Code
+USE_MDFILE_AS_MAINPAGE = accueil.md
+FILE_PATTERNS          = *.c *.h
+EXCLUDE_PATTERNS       = */fichiers-binaire/*
+RECURSIVE              = YES
+OPTIMIZE_OUTPUT_FOR_C  = YES
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = YES
+SOURCE_BROWSER         = YES
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = YES
+CALL_GRAPH             = YES
+CALLER_GRAPH           = YES
